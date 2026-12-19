@@ -61,6 +61,33 @@ def test_one_passing_dkim_signature_is_enough() -> None:
     assert auth_results.parse(msg).dkim == "pass"
 
 
+def test_passing_dkim_domains_are_listed() -> None:
+    """Every passing signature's header.d is returned, lowercased, in header order."""
+    msg = EmailMessage()
+    msg["Authentication-Results"] = (
+        "mx.cloudflare.net; dkim=pass header.d=MCA.gov.in header.s=s1;"
+        " dkim=pass header.d=gmail.com; dkim=pass header.d=gmail.com"
+    )
+    assert auth_results.parse(msg).dkim_domains == ("mca.gov.in", "gmail.com")
+
+
+def test_failed_dkim_domain_is_left_out() -> None:
+    """A failing signature is not listed; header.i stands in when header.d is missing."""
+    msg = EmailMessage()
+    msg["Authentication-Results"] = (
+        "mx.cloudflare.net; dkim=fail header.d=bad.example; dkim=pass header.i=@Good.example"
+    )
+    assert auth_results.parse(msg).dkim_domains == ("good.example",)
+
+
+def test_untrusted_header_gives_no_dkim_domains() -> None:
+    """A foreign authserv-id contributes no signing domains."""
+    msg = EmailMessage()
+    msg["Authentication-Results"] = "mx.evil.example; dkim=pass header.d=mca.gov.in"
+    assert auth_results.parse(msg).dkim_domains == ()
+    assert auth_results.parse(load_eml("real_inbound_gmail.eml")).dkim_domains == ("gmail.com",)
+
+
 def test_dsn_detected_and_parsed() -> None:
     """multipart/report delivery-status is a DSN with a hard failure."""
     msg = load_eml("dsn_hard.eml")

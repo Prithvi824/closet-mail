@@ -67,6 +67,11 @@ class Settings(BaseSettings):
     spam_check_timeout_seconds: float = 20.0
     quarantine_days: int = 7
 
+    # --- webhook delivery
+    # Comma-separated hosts an endpoint URL may name; empty turns the feature off.
+    webhook_allowed_hosts: str = ""
+    webhook_timeout_seconds: float = 10.0
+
     # --- limits
     outbound_daily_cap: int = 95
     user_replies_per_day: int = 50
@@ -93,6 +98,16 @@ class Settings(BaseSettings):
             True when APP_ENV is "prod".
         """
         return self.app_env == "prod"
+
+    @property
+    def webhook_hosts(self) -> frozenset[str]:
+        """Hosts webhook endpoints may point at, from WEBHOOK_ALLOWED_HOSTS.
+
+        Returns:
+            Lowercased host names; empty when webhook delivery is off.
+        """
+        hosts = (host.strip().lower() for host in self.webhook_allowed_hosts.split(","))
+        return frozenset(host for host in hosts if host)
 
 
 @lru_cache

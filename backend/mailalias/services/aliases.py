@@ -28,6 +28,7 @@ from mailalias.models import (
     Label,
     Recipient,
     User,
+    WebhookEndpoint,
     alias_labels,
 )
 from mailalias.services import kv_sync
@@ -169,6 +170,20 @@ class AliasService:
             raise ValidationFailed("Unknown label")
         return found
 
+    async def _owned_endpoint(self, user: User, endpoint_id: uuid.UUID) -> uuid.UUID:
+        """Check that a webhook endpoint belongs to the user.
+
+        Args:
+            user: Owner.
+            endpoint_id: Requested endpoint id.
+        Returns:
+            The id. Raises NotFound for an unknown or someone else's endpoint.
+        """
+        endpoint = await self.db.get(WebhookEndpoint, endpoint_id)
+        if endpoint is None or endpoint.user_id != user.id:
+            raise NotFound("Webhook endpoint not found")
+        return endpoint.id
+
     def _domain_for(self, user: User, subdomain: bool) -> tuple[str, AliasKind]:
         """Pick the alias domain.
 
@@ -208,6 +223,7 @@ class AliasService:
         description: str | None = None,
         recipient_ids: Sequence[uuid.UUID] = (),
         label_ids: Sequence[uuid.UUID] = (),
+        webhook_endpoint_id: uuid.UUID | None = None,
         enforce_rate: bool = True,
     ) -> Alias:
         """Create an alias, generated or custom.
@@ -220,12 +236,15 @@ class AliasService:
             description: Optional private note.
             recipient_ids: Recipients; empty means "the user's default recipient".
             label_ids: Labels to attach.
+            webhook_endpoint_id: Deliver to this endpoint of the user's before forwarding.
             enforce_rate: Apply the hourly create limit (catch-all mail passes False).
         Returns:
-            The created alias. Raises ValidationFailed, Conflict or QuotaExceeded.
+            The created alias. Raises ValidationFailed, NotFound, Conflict or QuotaExceeded.
         """
         recipients = await self._owned_recipients(user, recipient_ids)
         labels = await self._owned_labels(user, label_ids)
+        if webhook_endpoint_id is not None:
+            webhook_endpoint_id = await self._owned_endpoint(user, webhook_endpoint_id)
         domain, kind = self._domain_for(user, subdomain)
         if local_part is not None:
             local_part = local_part.strip().lower()
@@ -248,6 +267,7 @@ class AliasService:
                 description=description,
                 recipients=recipients,
                 labels=labels,
+                webhook_endpoint_id=webhook_endpoint_id,
             )
             if await self._insert(alias):
                 kv_sync.mark_alias(self.db, alias.id)
@@ -309,6 +329,8 @@ class AliasService:
         recipient_ids: Sequence[uuid.UUID] | None = None,
         label_ids: Sequence[uuid.UUID] | None = None,
         clear_description: bool = False,
+        webhook_endpoint_id: uuid.UUID | None = None,
+        clear_webhook_endpoint: bool = False,
     ) -> Alias:
         """Change alias settings; None leaves a field untouched.
 
@@ -321,6 +343,8 @@ class AliasService:
             recipient_ids: Replace recipients (empty list = use default recipient).
             label_ids: Replace labels.
             clear_description: Remove the description.
+            webhook_endpoint_id: Attach this endpoint of the user's (NotFound otherwise).
+            clear_webhook_endpoint: Detach the endpoint (back to plain forwarding).
         Returns:
             The updated alias.
         """
@@ -335,6 +359,10 @@ class AliasService:
             alias.recipients = await self._owned_recipients(user, recipient_ids)
         if label_ids is not None:
             alias.labels = await self._owned_labels(user, label_ids)
+        if clear_webhook_endpoint:
+            alias.webhook_endpoint_id = None
+        elif webhook_endpoint_id is not None:
+            alias.webhook_endpoint_id = await self._owned_endpoint(user, webhook_endpoint_id)
         if active is not None:
             self._set_active(alias, active)
         await self.db.flush()
@@ -417,6 +445,7 @@ class AliasService:
         alias.description = None
         alias.recipients = []
         alias.labels = []
+        alias.webhook_endpoint_id = None
         kv_sync.mark_alias(self.db, alias.id)
         await self.db.flush()
 

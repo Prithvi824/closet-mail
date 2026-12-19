@@ -25,6 +25,7 @@ from mailalias.mail.classifier import classify
 from mailalias.mail.handlers.bounce import BounceHandler
 from mailalias.mail.handlers.forward import ForwardHandler
 from mailalias.mail.handlers.reply import ReplyHandler
+from mailalias.mail.handlers.webhook import WebhookPoster
 from mailalias.mail.outbound import OutboundMailer
 from mailalias.mail.types import HandlerResult, InboundEnvelope, MailKind, RetryableError
 from mailalias.services.system_mail import SystemMailService
@@ -77,6 +78,7 @@ class MailProcessor:
         *,
         spam: SpamChecker | None,
         storage: ObjectStore,
+        webhook: WebhookPoster | None = None,
     ) -> None:
         """Build the processor.
 
@@ -89,9 +91,11 @@ class MailProcessor:
             system_mail: Owner notices.
             spam: Spam scorer (None: forwards carry a "spam-check-unavailable" notice).
             storage: Object store for quarantined messages.
+            webhook: Poster for aliases with a webhook endpoint (built from settings when None).
         Returns:
             None.
         """
+        self.webhook = webhook or WebhookPoster(settings)
         self.spam = spam
         self.storage = storage
         self.inbox = inbox
@@ -121,7 +125,9 @@ class MailProcessor:
         async with self.session_factory() as db:
             args = (db, self.settings, self.mailer, self.redis, self.system_mail)
             if kind == MailKind.FORWARD:
-                forward = ForwardHandler(*args, spam=self.spam, storage=self.storage)
+                forward = ForwardHandler(
+                    *args, spam=self.spam, storage=self.storage, webhook=self.webhook
+                )
                 return await forward.handle(env, msg, raw)
             if kind == MailKind.REPLY:
                 return await ReplyHandler(*args).handle(env, msg)

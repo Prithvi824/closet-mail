@@ -11,6 +11,7 @@ import {
   SettingsIcon,
   ShieldAlertIcon,
   UserCogIcon,
+  WebhookIcon,
   type LucideIcon,
 } from "lucide-react";
 
@@ -37,6 +38,7 @@ export const SUBDOMAIN_NAV: NavItem[] = [
   { to: "activity", label: "Activity", icon: ActivityIcon },
   { to: "blocklist", label: "Blocklist", icon: BanIcon },
   { to: "tokens", label: "API tokens", icon: KeyRoundIcon },
+  { to: "webhooks", label: "Webhooks", icon: WebhookIcon },
   { to: "settings", label: "Settings", icon: SettingsIcon },
 ];
 

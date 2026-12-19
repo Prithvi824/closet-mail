@@ -34,5 +34,7 @@ _TEST_ENV = {
     "RESEND_API_KEY": "",
     "RESEND_WEBHOOK_SECRET": "",
     "SPIKE_TO": "",
+    # Webhook delivery is off unless a test turns it on.
+    "WEBHOOK_ALLOWED_HOSTS": "",
 }
 os.environ.update(_TEST_ENV)

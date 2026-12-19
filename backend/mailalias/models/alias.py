@@ -62,6 +62,10 @@ class Alias(UUIDPrimaryKey, Timestamps, Base):
     replied_count: Mapped[int] = mapped_column(default=0)
     last_used_at: Mapped[datetime | None]
     deleted_at: Mapped[datetime | None]
+    # Set: mail is POSTed to this endpoint first and forwarded only when it declines.
+    webhook_endpoint_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("webhook_endpoints.id", ondelete="SET NULL")
+    )
 
     recipients: Mapped[list[Recipient]] = relationship(secondary=alias_recipients, lazy="raise")
     labels: Mapped[list[Label]] = relationship(secondary=alias_labels, lazy="raise")

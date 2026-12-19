@@ -11,7 +11,16 @@ TOKEN_TAG = "ma"
 PREFIX_LENGTH = 8
 SECRET_LENGTH = 32
 ALPHABET = string.ascii_lowercase + string.digits
-SCOPES = frozenset({"aliases:read", "aliases:write", "recipients:read", "contacts:write"})
+SCOPES = frozenset(
+    {
+        "aliases:read",
+        "aliases:write",
+        "recipients:read",
+        "contacts:write",
+        "webhooks:read",
+        "webhooks:write",
+    }
+)
 
 
 @dataclass(frozen=True)

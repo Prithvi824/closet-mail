@@ -69,6 +69,10 @@ export const router = createBrowserRouter([
                 lazy: async () => ({ Component: (await import("@/pages/tokens/TokensPage")).TokensPage }),
               },
               {
+                path: "webhooks",
+                lazy: async () => ({ Component: (await import("@/pages/webhooks/WebhooksPage")).WebhooksPage }),
+              },
+              {
                 path: "settings",
                 lazy: async () => ({ Component: (await import("@/pages/settings/SettingsPage")).SettingsPage }),
               },

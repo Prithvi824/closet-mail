@@ -53,7 +53,7 @@ def is_encrypted(msg: EmailMessage) -> bool:
     return body is not None and get_text(body).lstrip().startswith(PGP_ARMOR)
 
 
-def _plain_text(msg: EmailMessage) -> str:
+def plain_text(msg: EmailMessage) -> str:
     """The text rendition: the text/plain body, else text extracted from the HTML.
 
     Args:
@@ -124,7 +124,7 @@ def encrypt_inline(msg: EmailMessage, armored_key: str, protect_subject: bool) -
     if is_encrypted(msg):
         return msg
     subject = str(msg.get("Subject", ""))
-    text = _plain_text(msg)
+    text = plain_text(msg)
     if protect_subject and subject:
         text = f"Subject: {subject}\n\n{text}"
     plain, html = _body(msg, ("plain",)), _body(msg, ("html",))
