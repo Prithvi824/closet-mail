@@ -29,6 +29,8 @@ import {
 import { ContactsList } from "@/features/aliases/ContactsList";
 import { useCreateLabel, useLabels } from "@/features/labels/api";
 import { useRecipients } from "@/features/recipients/api";
+import { useWebhooks } from "@/features/webhooks/api";
+import { WebhookSelect } from "@/features/webhooks/WebhookSelect";
 import type { Alias, AliasUpdate } from "@/lib/api";
 import { formatDateTime, formatRelative } from "@/lib/format";
 import { errorMessage } from "@/lib/http";
@@ -83,10 +85,12 @@ function AliasDetails({ alias, onClose }: AliasDetailsProps) {
   const [description, setDescription] = useState(alias.description ?? "");
   const [recipientIds, setRecipientIds] = useState(alias.recipient_ids);
   const [labelIds, setLabelIds] = useState(alias.label_ids);
+  const [webhookId, setWebhookId] = useState(alias.webhook_endpoint_id);
   const [newLabel, setNewLabel] = useState("");
   const [confirm, setConfirm] = useState<"delete" | "forget" | null>(null);
   const recipients = useRecipients();
   const labels = useLabels();
+  const webhooks = useWebhooks();
   const createLabel = useCreateLabel();
   const update = useUpdateAlias();
   const remove = useDeleteAlias();
@@ -101,6 +105,7 @@ function AliasDetails({ alias, onClose }: AliasDetailsProps) {
     disabled: !alias.recipient_ids.includes(recipient.id) && (!recipient.verified || recipient.disabled),
   }));
   const labelOptions = (labels.data ?? []).map((label) => ({ value: label.id, label: label.name }));
+  const webhookEndpoints = webhooks.data ?? [];
 
   async function save(changes: AliasUpdate, message: string) {
     await update.mutateAsync({ id: alias.id, ...changes }).then(
@@ -212,6 +217,33 @@ function AliasDetails({ alias, onClose }: AliasDetailsProps) {
             onClick={() => void save({ recipient_ids: recipientIds }, "Recipients saved")}
           >
             Save recipients
+          </Button>
+        </Section>
+      ) : null}
+
+      {isEditable && webhookEndpoints.length > 0 ? (
+        <Section title="Webhook">
+          <Label htmlFor="alias-webhook-endpoint">Deliver to webhook instead of forwarding</Label>
+          <WebhookSelect
+            id="alias-webhook-endpoint"
+            endpoints={webhookEndpoints}
+            value={webhookId}
+            onChange={setWebhookId}
+            disabled={update.isPending}
+          />
+          <p className="text-xs text-muted-foreground">
+            Mail the endpoint declines is forwarded to the recipients above.
+          </p>
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-end"
+            disabled={update.isPending || webhookId === alias.webhook_endpoint_id}
+            onClick={() =>
+              void save({ webhook_endpoint_id: webhookId }, webhookId ? "Webhook attached" : "Webhook removed")
+            }
+          >
+            Save webhook
           </Button>
         </Section>
       ) : null}

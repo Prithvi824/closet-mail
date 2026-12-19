@@ -11,14 +11,21 @@ from pydantic import BaseModel, Field
 # local imports
 from mailalias.models import ApiToken
 
-Scope = Literal["aliases:read", "aliases:write", "recipients:read", "contacts:write"]
+Scope = Literal[
+    "aliases:read",
+    "aliases:write",
+    "recipients:read",
+    "contacts:write",
+    "webhooks:read",
+    "webhooks:write",
+]
 
 
 class TokenCreate(BaseModel):
     """A new token: a label, its scopes and an optional lifetime."""
 
     name: str = Field(min_length=1, max_length=60)
-    scopes: list[Scope] = Field(min_length=1, max_length=4)
+    scopes: list[Scope] = Field(min_length=1, max_length=6)
     expires_in_days: int | None = Field(default=None, ge=1, le=3650)
 
 

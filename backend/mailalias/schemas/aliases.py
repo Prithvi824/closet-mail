@@ -21,16 +21,21 @@ class AliasCreate(BaseModel):
     description: str | None = Field(default=None, max_length=500)
     recipient_ids: list[uuid.UUID] = Field(default_factory=list, max_length=20)
     label_ids: list[uuid.UUID] = Field(default_factory=list, max_length=50)
+    webhook_endpoint_id: uuid.UUID | None = None
 
 
 class AliasUpdate(BaseModel):
-    """Partial update; omitted fields are unchanged. description=null clears it."""
+    """Partial update; omitted fields are unchanged. description=null clears it.
+
+    webhook_endpoint_id=null (sent explicitly) detaches the webhook endpoint.
+    """
 
     description: str | None = Field(default=None, max_length=500)
     reply_enabled: bool | None = None
     active: bool | None = None
     recipient_ids: list[uuid.UUID] | None = Field(default=None, max_length=20)
     label_ids: list[uuid.UUID] | None = Field(default=None, max_length=50)
+    webhook_endpoint_id: uuid.UUID | None = None
 
 
 class AliasBulk(BaseModel):
@@ -53,6 +58,7 @@ class AliasResponse(BaseModel):
     reply_enabled: bool
     recipient_ids: list[uuid.UUID]
     label_ids: list[uuid.UUID]
+    webhook_endpoint_id: uuid.UUID | None
     forwarded_count: int
     blocked_count: int
     replied_count: int
@@ -80,6 +86,7 @@ class AliasResponse(BaseModel):
             reply_enabled=alias.reply_enabled,
             recipient_ids=[r.id for r in alias.recipients],
             label_ids=[label.id for label in alias.labels],
+            webhook_endpoint_id=alias.webhook_endpoint_id,
             forwarded_count=alias.forwarded_count,
             blocked_count=alias.blocked_count,
             replied_count=alias.replied_count,

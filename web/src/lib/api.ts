@@ -42,3 +42,7 @@ export type ApiTokenCreated = Schemas["TokenCreated"];
 export type TokenCreate = Schemas["TokenCreate"];
 export type TokenScope = Schemas["TokenCreate"]["scopes"][number];
 export type Passkey = Schemas["PasskeyResponse"];
+export type Webhook = Schemas["WebhookResponse"];
+export type WebhookCreated = Schemas["WebhookCreated"];
+export type WebhookCreate = Schemas["WebhookCreate"];
+export type WebhookUpdate = Schemas["WebhookUpdate"];

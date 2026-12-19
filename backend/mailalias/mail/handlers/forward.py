@@ -23,12 +23,13 @@ from mailalias.integrations.r2 import ObjectStore
 from mailalias.integrations.rspamd import SpamChecker, SpamCheckUnavailable
 from mailalias.mail import auth_results
 from mailalias.mail.addresses import is_service_domain, normalize, split_address
+from mailalias.mail.handlers.webhook import WebhookPoster, build_payload, delivery_id
 from mailalias.mail.outbound import OutboundMailer, PermanentSendError
 from mailalias.mail.transform.context import BannerSettings, TransformContext
 from mailalias.mail.transform.forward import build_forward
 from mailalias.mail.transform.headers import ALIAS_HEADER, NOTICE_HEADER
 from mailalias.mail.types import HandlerResult, InboundEnvelope, MailKind, Outcome, RetryableError
-from mailalias.models import Alias, AliasState, Contact, Recipient, User
+from mailalias.models import Alias, AliasState, Contact, Recipient, User, WebhookEndpoint
 from mailalias.security.signing import sign_action
 from mailalias.services import mail_log
 from mailalias.services.aliases import AliasService
@@ -44,6 +45,8 @@ logger = logging.getLogger(__name__)
 
 DONE_TTL_SECONDS = 4 * 86_400  # longer than the R2 inbox lifecycle (3 days)
 QUOTA_NOTICE_TTL_SECONDS = 86_400
+WEBHOOK_DONE_TTL_SECONDS = 86_400
+WEBHOOK_REASON = "webhook"  # mail log reason of a message an endpoint consumed
 
 
 def sender_of(env: InboundEnvelope, msg: EmailMessage) -> tuple[str, str | None]:
@@ -102,6 +105,7 @@ class ForwardHandler:
         *,
         spam: SpamChecker | None = None,
         storage: ObjectStore | None = None,
+        webhook: WebhookPoster | None = None,
     ) -> None:
         """Build the handler for one message.
 
@@ -111,9 +115,11 @@ class ForwardHandler:
             system_mail: For owner notices (quota reached).
             spam: Spam scorer; None means unavailable (mail is delivered with a notice).
             storage: Object store for quarantined messages (required when spam is set).
+            webhook: Poster for aliases with an endpoint; None forwards their mail as usual.
         Returns:
             None.
         """
+        self.webhook = webhook
         self.db = db
         self.settings = settings
         self.mailer = mailer
@@ -197,6 +203,8 @@ class ForwardHandler:
         contact: Contact,
         score: float | None,
         sender: str,
+        *,
+        allow_quarantine: bool = True,
     ) -> HandlerResult | None:
         """Discard or quarantine spam (and DMARC failures of p=reject domains).
 
@@ -204,6 +212,7 @@ class ForwardHandler:
             env, msg, raw: The inbound message.
             alias, contact: Resolved objects.
             score, sender: Rspamd score (None if unavailable); sender address.
+            allow_quarantine: False only discards (a webhook endpoint judges the rest itself).
         Returns:
             A final result when the message was discarded or held, else None (deliver).
         """
@@ -211,6 +220,8 @@ class ForwardHandler:
             return await self._log(
                 Outcome.DISCARDED, "spam", env, alias, contact, None, score, sender=sender
             )
+        if not allow_quarantine:
+            return None
         auth = auth_results.parse(msg)
         dmarc_reject = auth.dmarc == "fail" and auth.dmarc_policy == "reject"
         spam = score is not None and score >= self.settings.spam_quarantine_score
@@ -278,6 +289,53 @@ class ForwardHandler:
             return None, "unknown_alias"
         await self.db.commit()
         return await self.db.scalar(query.execution_options(populate_existing=True)), ""
+
+    async def _webhook_endpoint(self, alias: Alias) -> WebhookEndpoint | None:
+        """The endpoint this alias's mail is POSTed to, when one is attached and usable.
+
+        Args:
+            alias: Resolved alias.
+        Returns:
+            The enabled endpoint of the alias owner, or None (forward as usual).
+        """
+        if self.webhook is None or alias.webhook_endpoint_id is None:
+            return None
+        endpoint = await self.db.get(WebhookEndpoint, alias.webhook_endpoint_id)
+        if endpoint is None or not endpoint.enabled or endpoint.user_id != alias.user_id:
+            return None
+        return endpoint
+
+    async def _post_webhook(
+        self,
+        env: InboundEnvelope,
+        msg: EmailMessage,
+        alias: Alias,
+        endpoint: WebhookEndpoint,
+        score: float | None,
+        sender: str,
+    ) -> tuple[bool, bool]:
+        """Offer the message to the alias's endpoint, at most once per stored message.
+
+        Args:
+            env, msg: The inbound message.
+            alias, endpoint: Alias and its enabled endpoint.
+            score, sender: Rspamd score (None if unchecked); address of the From header.
+        Returns:
+            (handled, first time). Raises RetryableError when the endpoint is unavailable.
+        """
+        assert self.webhook is not None, "an endpoint is only loaded with a poster"
+        done_key = f"whk:done:{env.r2_key}"
+        if await self.redis.exists(done_key):
+            # Consumed on an earlier attempt whose ack was lost: never post it twice.
+            return True, False
+        payload = build_payload(env, msg, alias, auth_results.parse(msg), score, sender)
+        reply = await self.webhook.post(endpoint, payload, delivery_id(env.r2_key))
+        if reply.status is not None:
+            endpoint.last_status = reply.status
+            endpoint.last_delivery_at = datetime.now(UTC)
+        if reply.handled:
+            await self.redis.set(done_key, "1", ex=WEBHOOK_DONE_TTL_SECONDS)
+        return reply.handled, True
 
     async def _recipients(self, alias: Alias, owner: User) -> list[Recipient]:
         """Usable recipients of the alias, falling back to all of the owner's default inboxes.
@@ -458,7 +516,9 @@ class ForwardHandler:
         if not address:
             return await self._log(Outcome.DISCARDED, "no_sender", env, alias)
         recipients = await self._recipients(alias, owner)
-        if not recipients:
+        endpoint = await self._webhook_endpoint(alias)
+        # With an endpoint the mail may be consumed there, so inboxes matter only on fallback.
+        if not recipients and endpoint is None:
             return await self._log(Outcome.DISCARDED, "no_recipient", env, alias, sender=address)
 
         if await BlocklistService(self.db).is_blocked(owner.id, address):
@@ -476,9 +536,43 @@ class ForwardHandler:
             raw = raw if raw is not None else msg.as_bytes()
             score = await self._spam_score(env, msg, raw)
             unchecked = score is None
-            held = await self._screen(env, msg, raw, alias, contact, score, address)
+            held = await self._screen(
+                env, msg, raw, alias, contact, score, address, allow_quarantine=endpoint is None
+            )
             if held is not None:
                 return held
+        if endpoint is not None:
+            handled, first_time = await self._post_webhook(
+                env, msg, alias, endpoint, score, address
+            )
+            if handled:
+                return await self._log(
+                    Outcome.DELIVERED,
+                    WEBHOOK_REASON,
+                    env,
+                    alias,
+                    contact,
+                    None,
+                    score,
+                    sender=address,
+                    count_usage=first_time,
+                )
+            # Declined: from here on it is an ordinary forward, quarantine included.
+            if not recipients:
+                return await self._log(
+                    Outcome.DISCARDED,
+                    "no_recipient",
+                    env,
+                    alias,
+                    contact,
+                    None,
+                    score,
+                    sender=address,
+                )
+            if not skip_spam and raw is not None:
+                held = await self._screen(env, msg, raw, alias, contact, score, address)
+                if held is not None:
+                    return held
         delivery = Delivery(
             alias, owner, contact, recipients, address, name, score, unchecked, skip_spam
         )

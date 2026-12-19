@@ -81,6 +81,7 @@ async def create_alias(
         description=body.description,
         recipient_ids=body.recipient_ids,
         label_ids=body.label_ids,
+        webhook_endpoint_id=body.webhook_endpoint_id,
     )
     await db.commit()
     return AliasResponse.build(alias)
@@ -151,6 +152,10 @@ async def update_alias(
         active=body.active,
         recipient_ids=body.recipient_ids,
         label_ids=body.label_ids,
+        webhook_endpoint_id=body.webhook_endpoint_id,
+        clear_webhook_endpoint=(
+            "webhook_endpoint_id" in fields and body.webhook_endpoint_id is None
+        ),
     )
     await db.commit()
     return AliasResponse.build(alias)

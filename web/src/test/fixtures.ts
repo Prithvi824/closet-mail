@@ -75,6 +75,7 @@ export function makeAlias(id: string, overrides: Partial<Alias> = {}): Alias {
     reply_enabled: true,
     recipient_ids: [],
     label_ids: [],
+    webhook_endpoint_id: null,
     forwarded_count: 0,
     blocked_count: 0,
     replied_count: 0,

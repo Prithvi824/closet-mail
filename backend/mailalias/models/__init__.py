@@ -17,6 +17,7 @@ from mailalias.models.subdomain_status import SubdomainState, SubdomainStatus
 from mailalias.models.usage import UsageDaily
 from mailalias.models.user import AliasFormat, BannerPosition, User, UserRole
 from mailalias.models.webauthn import WebAuthnCredential
+from mailalias.models.webhook_endpoint import WebhookEndpoint
 
 __all__ = [
     "Alias",
@@ -44,6 +45,7 @@ __all__ = [
     "User",
     "UserRole",
     "WebAuthnCredential",
+    "WebhookEndpoint",
     "alias_labels",
     "alias_recipients",
 ]

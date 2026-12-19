@@ -79,6 +79,25 @@ def _from_domain(msg: EmailMessage) -> str:
     return address.rpartition("@")[2].lower()
 
 
+def _dkim_domains(results: list[tuple[str, str, dict[str, str]]]) -> tuple[str, ...]:
+    """Signing domains of the DKIM results that passed, in header order without repeats.
+
+    Args:
+        results: Method results of the trusted header.
+    Returns:
+        Lowercased header.d values (else the domain of header.i).
+    """
+    domains: list[str] = []
+    for method, result, props in results:
+        if method != "dkim" or result != "pass":
+            continue
+        domain = props.get("header.d") or props.get("header.i", "").rpartition("@")[2]
+        domain = domain.strip().strip(".").lower()
+        if domain and domain not in domains:
+            domains.append(domain)
+    return tuple(domains)
+
+
 def _received_spf(msg: EmailMessage) -> str | None:
     """SPF verdict for the envelope sender from Cloudflare's own Received-SPF header.
 
@@ -123,7 +142,12 @@ def parse(msg: EmailMessage) -> AuthResults:
             header_spf = result
     spf = (_received_spf(msg) if results else None) or header_spf
     return AuthResults(
-        spf=spf, dkim=dkim, dmarc=dmarc, from_domain=from_domain, dmarc_policy=policy
+        spf=spf,
+        dkim=dkim,
+        dmarc=dmarc,
+        from_domain=from_domain,
+        dmarc_policy=policy,
+        dkim_domains=_dkim_domains(results),
     )
 
 

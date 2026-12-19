@@ -22,6 +22,8 @@ import { localPartError } from "@/features/aliases/validation";
 import { useRecipients } from "@/features/recipients/api";
 import { useSubdomainSettings } from "@/features/subdomains/api";
 import { useSubdomainLabel } from "@/features/subdomains/useSubdomainLabel";
+import { useWebhooks } from "@/features/webhooks/api";
+import { WebhookSelect } from "@/features/webhooks/WebhookSelect";
 import type { Alias, AliasCreate, AliasFormat } from "@/lib/api";
 import { errorMessage } from "@/lib/http";
 
@@ -43,12 +45,15 @@ export function CreateAliasDialog({ open, onOpenChange, onCreated }: CreateAlias
   const [onSubdomain, setOnSubdomain] = useState(false);
   const [description, setDescription] = useState("");
   const [recipientIds, setRecipientIds] = useState<string[]>([]);
+  const [webhookId, setWebhookId] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   const label = useSubdomainLabel();
   const settings = useSubdomainSettings(label);
   const recipients = useRecipients();
+  const webhooks = useWebhooks();
   const create = useCreateAlias();
   const chosenFormat = format ?? settings.data?.alias_format ?? "words";
+  const webhookEndpoints = webhooks.data ?? [];
   const recipientOptions = (recipients.data ?? [])
     .filter((recipient) => recipient.verified && !recipient.disabled)
     .map((recipient) => ({
@@ -64,6 +69,7 @@ export function CreateAliasDialog({ open, onOpenChange, onCreated }: CreateAlias
     setOnSubdomain(false);
     setDescription("");
     setRecipientIds([]);
+    setWebhookId(null);
     setLocalError(null);
     create.reset();
   }
@@ -79,6 +85,7 @@ export function CreateAliasDialog({ open, onOpenChange, onCreated }: CreateAlias
       description: description.trim() || null,
       recipient_ids: recipientIds,
     };
+    if (webhookId) payload.webhook_endpoint_id = webhookId;
     if (mode === "custom") {
       const problem = localPartError(localPart);
       setLocalError(problem);
@@ -173,6 +180,18 @@ export function CreateAliasDialog({ open, onOpenChange, onCreated }: CreateAlias
                 emptyText="No verified recipients yet."
               />
             </Field>
+            {webhookEndpoints.length > 0 ? (
+              <Field>
+                <FieldLabel htmlFor="alias-webhook">Deliver to webhook instead of forwarding</FieldLabel>
+                <FieldDescription>Mail the endpoint declines is still forwarded.</FieldDescription>
+                <WebhookSelect
+                  id="alias-webhook"
+                  endpoints={webhookEndpoints}
+                  value={webhookId}
+                  onChange={setWebhookId}
+                />
+              </Field>
+            ) : null}
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => changeOpen(false)}>

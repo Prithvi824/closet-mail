@@ -28,6 +28,7 @@ from mailalias.api.routes import (
     recipients,
     subdomain_settings,
     tokens,
+    webhooks,
 )
 from mailalias.config import get_settings
 from mailalias.db import get_engine, get_redis
@@ -71,6 +72,7 @@ def build_api_router() -> APIRouter:
         failed,
         tokens,
         subdomain_settings,
+        webhooks,
     ):
         scoped.include_router(module.router)
     router.include_router(scoped)

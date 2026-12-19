@@ -19,13 +19,15 @@ from mailalias.db import get_redis
 from mailalias.integrations.cloudflare_queue import QueueMetrics
 from mailalias.integrations.r2 import R2ObjectMissing
 from mailalias.integrations.rspamd import SpamCheckUnavailable, SpamVerdict
+from mailalias.mail.handlers.webhook import WebhookPoster
 from mailalias.mail.outbound import FakeMailer
 from mailalias.mail.processor import MailProcessor
 from mailalias.mail.types import InboundEnvelope, RetryableError
-from mailalias.models import Alias, MailLog, Recipient, User, UserRole
+from mailalias.models import Alias, MailLog, Recipient, User, UserRole, WebhookEndpoint
 from mailalias.services.aliases import AliasService
 from mailalias.services.system_mail import SystemMailService
 from mailalias.services.users import UserService
+from mailalias.services.webhooks import WebhookService
 from tests.eml import EML_DIR, envelope
 
 
@@ -167,6 +169,7 @@ class Harness:
     alias: Alias
     spam: FakeSpam
     store: FakeStore
+    endpoint: WebhookEndpoint | None = None  # set when the alias delivers to a webhook
 
     def enqueue(
         self,
@@ -212,12 +215,20 @@ def _factory(session: AsyncSession) -> Callable[[], AbstractAsyncContextManager[
     return factory
 
 
-async def make_harness(session: AsyncSession, mailer: FakeMailer | None = None) -> Harness:
+async def make_harness(
+    session: AsyncSession,
+    mailer: FakeMailer | None = None,
+    *,
+    webhook_url: str | None = None,
+    webhook: WebhookPoster | None = None,
+) -> Harness:
     """Create operator "pia" (also a subdomain) with an alias and a processor around fakes.
 
     Args:
         session: Test session.
         mailer: Outbound mailer (FakeMailer by default).
+        webhook_url: Attach an endpoint with this URL to the alias (its host must be allowed).
+        webhook: Poster the processor uses (the real one, built from settings, by default).
     Returns:
         The harness.
     """
@@ -225,7 +236,12 @@ async def make_harness(session: AsyncSession, mailer: FakeMailer | None = None) 
     user = await UserService(session).create_user(
         "pia", "pia@example.com", "x" * 12, UserRole.ADMIN
     )
-    alias = await AliasService(session, settings).create(user, local_part="shop")
+    endpoint = None
+    if webhook_url is not None:
+        endpoint, _ = await WebhookService(session, settings).create(user, "hook", webhook_url)
+    alias = await AliasService(session, settings).create(
+        user, local_part="shop", webhook_endpoint_id=endpoint.id if endpoint else None
+    )
     await session.commit()
     inbox, notices, spam, store = FakeInbox(), FakeMailer(), FakeSpam(), FakeStore()
     mailer = mailer or FakeMailer()
@@ -238,10 +254,11 @@ async def make_harness(session: AsyncSession, mailer: FakeMailer | None = None) 
         system_mail=SystemMailService(notices, settings),
         spam=spam,
         storage=store,
+        webhook=webhook,
     )
     # All messages share the test's single session, so process them one at a time.
     processor.semaphore = asyncio.Semaphore(1)
-    return Harness(processor, inbox, mailer, notices, user, alias, spam, store)
+    return Harness(processor, inbox, mailer, notices, user, alias, spam, store, endpoint)
 
 
 async def mail_logs(session: AsyncSession, harness: Harness) -> list[MailLog]:

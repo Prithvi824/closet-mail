@@ -48,6 +48,7 @@ class AuthResults:
     dmarc: str
     from_domain: str
     dmarc_policy: str = "none"  # sender domain's published p= ("none" | "quarantine" | "reject")
+    dkim_domains: tuple[str, ...] = ()  # header.d of every DKIM signature that passed
 
 
 @dataclass(frozen=True)

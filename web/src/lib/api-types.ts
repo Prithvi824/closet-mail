@@ -1447,6 +1447,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/subdomains/{subdomain}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Webhooks
+         * @description List the subdomain's webhook endpoints.
+         *
+         *     Args:
+         *         user, db, settings: Request dependencies.
+         *     Returns:
+         *         Endpoints, newest first (no secrets).
+         */
+        get: operations["list_webhooks_api_v1_subdomains__subdomain__webhooks_get"];
+        put?: never;
+        /**
+         * Create Webhook
+         * @description Create an endpoint; the signing secret is in this response only.
+         *
+         *     Args:
+         *         body: Name and URL.
+         *         user, db, settings: Request dependencies.
+         *     Returns:
+         *         The endpoint including its secret.
+         */
+        post: operations["create_webhook_api_v1_subdomains__subdomain__webhooks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subdomains/{subdomain}/webhooks/{endpoint_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Webhook
+         * @description Delete an endpoint; its aliases go back to plain forwarding.
+         *
+         *     Args:
+         *         endpoint_id: Endpoint id.
+         *         user, db, settings: Request dependencies.
+         *     Returns:
+         *         204 No Content.
+         */
+        delete: operations["delete_webhook_api_v1_subdomains__subdomain__webhooks__endpoint_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Webhook
+         * @description Rename an endpoint, point it elsewhere, or switch it on or off.
+         *
+         *     Args:
+         *         endpoint_id: Endpoint id.
+         *         body: Fields to change.
+         *         user, db, settings: Request dependencies.
+         *     Returns:
+         *         The updated endpoint.
+         */
+        patch: operations["update_webhook_api_v1_subdomains__subdomain__webhooks__endpoint_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1483,6 +1555,8 @@ export interface components {
             recipient_ids?: string[];
             /** Label Ids */
             label_ids?: string[];
+            /** Webhook Endpoint Id */
+            webhook_endpoint_id?: string | null;
         };
         /**
          * AliasFormat
@@ -1536,6 +1610,8 @@ export interface components {
             recipient_ids: string[];
             /** Label Ids */
             label_ids: string[];
+            /** Webhook Endpoint Id */
+            webhook_endpoint_id: string | null;
             /** Forwarded Count */
             forwarded_count: number;
             /** Blocked Count */
@@ -1561,6 +1637,8 @@ export interface components {
         /**
          * AliasUpdate
          * @description Partial update; omitted fields are unchanged. description=null clears it.
+         *
+         *     webhook_endpoint_id=null (sent explicitly) detaches the webhook endpoint.
          */
         AliasUpdate: {
             /** Description */
@@ -1573,6 +1651,8 @@ export interface components {
             recipient_ids?: string[] | null;
             /** Label Ids */
             label_ids?: string[] | null;
+            /** Webhook Endpoint Id */
+            webhook_endpoint_id?: string | null;
         };
         /**
          * BackupCodesResponse
@@ -2321,7 +2401,7 @@ export interface components {
             /** Name */
             name: string;
             /** Scopes */
-            scopes: ("aliases:read" | "aliases:write" | "recipients:read" | "contacts:write")[];
+            scopes: ("aliases:read" | "aliases:write" | "recipients:read" | "contacts:write" | "webhooks:read" | "webhooks:write")[];
             /** Expires In Days */
             expires_in_days?: number | null;
         };
@@ -2421,6 +2501,82 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * WebhookCreate
+         * @description A new endpoint: a label and the URL mail is POSTed to.
+         */
+        WebhookCreate: {
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+        };
+        /**
+         * WebhookCreated
+         * @description Returned once at creation: includes the signing secret.
+         */
+        WebhookCreated: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Last Status */
+            last_status: number | null;
+            /** Last Delivery At */
+            last_delivery_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Secret */
+            secret: string;
+        };
+        /**
+         * WebhookResponse
+         * @description An endpoint as listed (the signing secret is never returned again).
+         */
+        WebhookResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Last Status */
+            last_status: number | null;
+            /** Last Delivery At */
+            last_delivery_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * WebhookUpdate
+         * @description Partial update; omitted fields are unchanged.
+         */
+        WebhookUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Url */
+            url?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
         };
     };
     responses: never;
@@ -4333,6 +4489,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SubdomainActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_webhooks_api_v1_subdomains__subdomain__webhooks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subdomain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_webhook_api_v1_subdomains__subdomain__webhooks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subdomain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookCreated"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_webhook_api_v1_subdomains__subdomain__webhooks__endpoint_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+                subdomain: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_webhook_api_v1_subdomains__subdomain__webhooks__endpoint_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                endpoint_id: string;
+                subdomain: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookResponse"];
                 };
             };
             /** @description Validation Error */

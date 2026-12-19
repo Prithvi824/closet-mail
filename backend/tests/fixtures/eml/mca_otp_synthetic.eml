@@ -1,0 +1,26 @@
+Received: from mail-sor-f41.google.com (209.85.220.41) by cloudflare-email.net (cloudflare) id 3kSYNTHETIC42 for <shop@closetcompute.online>; Fri, 18 Dec 2026 08:28:19 +0000
+Received-SPF: pass (mx.cloudflare.net: domain of client.books+caf_=shop=closetcompute.online@example.com designates 209.85.220.41 as permitted sender) receiver=mx.cloudflare.net; client-ip=209.85.220.41; envelope-from="client.books+caf_=shop=closetcompute.online@example.com"; helo=mail-sor-f41.google.com;
+Authentication-Results: mx.cloudflare.net;
+ dkim=pass header.d=mca.gov.in header.s=synthetic header.b=AbCdEfGh;
+ dkim=pass header.d=gmail.com header.s=20230601 header.b=IjKlMnOp;
+ dmarc=pass header.from=mca.gov.in policy.dmarc=reject;
+ spf=none (mx.cloudflare.net: no SPF records found for postmaster@mail-sor-f41.google.com) smtp.helo=mail-sor-f41.google.com
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d=mca.gov.in; s=synthetic; h=from:to:subject:date:message-id; bh=SYNTHETICBH; b=SYNTHETICSIG
+X-Forwarded-To: shop@closetcompute.online
+X-Forwarded-For: client.books@example.com shop@closetcompute.online
+Delivered-To: client.books@example.com
+Date: Fri, 18 Dec 2026 13:58:11 +0530 (IST)
+From: noreply@mca.gov.in
+To: client.books@example.com
+Message-ID: <synthetic-otp-0001@mca.gov.in>
+Subject: OTP for Login on MCA portal
+MIME-Version: 1.0
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<html><head><meta http-equiv=3D"Content-Type" content=3D"text/html; charset=
+=3DUTF-8"><style>p {font-family: Arial;}</style></head><body><p>Dear User,<=
+/p><p>The confidential OTP to access your account is 9042. Please do not sh=
+are this OTP with anyone. This OTP is valid for 10 minutes.</p><p>Regards,<=
+br>Ministry of Corporate Affairs</p><p>This is a system generated e-mail, p=
+lease do not reply.</p></body></html>
